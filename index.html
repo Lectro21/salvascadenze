@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1a73e8" />
+  <title>SalvaScadenze - Portafoglio Documenti & Scadenze</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #1a73e8;
+      --primary-dark: #1557b0;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --red-bg: #fee2e2;
+      --red-text: #b91c1c;
+      --yellow-bg: #fef3c7;
+      --yellow-text: #b45309;
+      --green-bg: #dcfce7;
+      --green-text: #15803d;
+    }
+
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 90px; }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 18px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    header h1 { margin: 0; font-size: 1.25rem; }
+    header p { margin: 4px 0 0; font-size: 0.85rem; opacity: 0.9; }
+
+    .container { max-width: 720px; margin: 0 auto; padding: 16px; }
+
+    /* Contatori Dashboard */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .stat-card {
+      background: var(--card);
+      padding: 12px;
+      border-radius: 12px;
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+    .stat-num { font-size: 1.4rem; font-weight: 700; display: block; }
+    .stat-label { font-size: 0.75rem; color: var(--muted); }
+    .stat-urgent .stat-num { color: var(--red-text); }
+    .stat-soon .stat-num { color: var(--yellow-text); }
+
+    /* Barra azioni e filtri */
+    .toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .search-row { display: flex; gap: 8px; }
+    input[type="text"], input[type="date"], input[type="number"], select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+      background: #fff;
+    }
+    .filters {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .filter-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .filter-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* Lista Documenti */
+    .doc-list { display: flex; flex-direction: column; gap: 12px; }
+    .doc-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .doc-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .doc-title { font-weight: 700; font-size: 1.05rem; margin: 0; }
+    .doc-meta { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-red { background: var(--red-bg); color: var(--red-text); }
+    .badge-yellow { background: var(--yellow-bg); color: var(--yellow-text); }
+    .badge-green { background: var(--green-bg); color: var(--green-text); }
+
+    .doc-notes {
+      font-size: 0.85rem;
+      background: #f9fafb;
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin-top: 10px;
+      color: #374151;
+    }
+
+    .doc-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .btn-sm {
+      border: 1px solid var(--border);
+      background: #fff;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      text-decoration: none;
+      color: var(--text);
+    }
+    .btn-wa { border-color: #25D366; color: #128C7E; font-weight: 600; }
+    .btn-cal { border-color: #1a73e8; color: #1a73e8; font-weight: 600; }
+    .btn-del { border-color: #fca5a5; color: #b91c1c; margin-left: auto; }
+
+    /* Pulsante fisso Aggiungi */
+    .fab {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 14px 22px;
+      font-size: 1rem;
+      font-weight: 600;
+      box-shadow: 0 4px 14px rgba(26,115,232,0.4);
+      cursor: pointer;
+      z-index: 20;
+    }
+
+    /* Modal Form */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      width: 100%;
+      max-width: 480px;
+      border-radius: 16px;
+      padding: 20px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal h2 { margin: 0 0 14px; font-size: 1.15rem; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+    .modal-footer { display: flex; gap: 10px; margin-top: 16px; }
+    .btn-primary {
+      flex: 1;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 12px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-secondary {
+      background: #e5e7eb;
+      color: #1f2937;
+      border: none;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .backup-bar {
+      margin-top: 24px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .backup-bar button {
+      background: none;
+      border: none;
+      color: var(--primary);
+      text-decoration: underline;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>SalvaScadenze</h1>
+  <p>Tutti i tuoi documenti e promemoria in un unico posto</p>
+</header>
+
+<div class="container">
+  <!-- Contatori -->
+  <div class="stats">
+    <div class="stat-card stat-urgent">
+      <span class="stat-num" id="countUrgent">0</span>
+      <span class="stat-label">Entro 7 giorni</span>
+    </div>
+    <div class="stat-card stat-soon">
+      <span class="stat-num" id="countSoon">0</span>
+      <span class="stat-label">Entro 30 giorni</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-num" id="countTotal">0</span>
+      <span class="stat-label">Documenti salvati</span>
+    </div>
+  </div>
+
+  <!-- Ricerca e Filtri -->
+  <div class="toolbar">
+    <div class="search-row">
+      <input type="text" id="searchInput" placeholder="Cerca patente, assicurazione, scontrino..." />
+    </div>
+    <div class="filters" id="categoryFilters">
+      <button class="filter-btn active" data-cat="Tutti">Tutti</button>
+      <button class="filter-btn" data-cat="Auto">Auto & Moto</button>
+      <button class="filter-btn" data-cat="Casa">Casa & Bollette</button>
+      <button class="filter-btn" data-cat="Identità">Identità & SPID</button>
+      <button class="filter-btn" data-cat="Garanzie">Garanzie & Scontrini</button>
+    </div>
+  </div>
+
+  <!-- Lista -->
+  <div class="doc-list" id="docList"></div>
+
+  <div class="backup-bar">
+    Dati salvati sul tuo dispositivo ·
+    <button onclick="exportBackup()">Esporta backup</button> ·
+    <button onclick="document.getElementById('importFile').click()">Ripristina</button>
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)" />
+  </div>
+</div>
+
+<button class="fab" onclick="openModal()">+ Aggiungi</button>
+
+<!-- Modal Aggiunta -->
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <h2>Nuovo Documento / Scadenza</h2>
+    <form id="docForm">
+      <div class="form-group">
+        <label>Titolo documento *</label>
+        <input type="text" id="title" placeholder="Es. Assicurazione Panda / Garanzia iPhone" required />
+      </div>
+      <div class="form-group">
+        <label>Categoria *</label>
+        <select id="category">
+          <option value="Auto">Auto & Moto</option>
+          <option value="Casa">Casa & Bollette</option>
+          <option value="Identità">Identità & SPID</option>
+          <option value="Garanzie">Garanzie & Scontrini</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Data di scadenza *</label>
+        <input type="date" id="expiryDate" required />
+      </div>
+      <div class="form-group">
+        <label>Importo stimato (€) - opzionale</label>
+        <input type="number" id="amount" step="0.01" placeholder="Es. 380.00" />
+      </div>
+      <div class="form-group">
+        <label>Note o numero polizza/pratica</label>
+        <textarea id="notes" rows="2" placeholder="Es. Compagnia XYZ, rinnovo annuale"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Allega foto documento o scontrino (opzionale)</label>
+        <input type="file" id="attachment" accept="image/*,.pdf" />
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" onclick="closeModal()">Annulla</button>
+        <button type="submit" class="btn-primary">Salva Documento</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = "salvascadenze_docs_v1";
+  let currentCategory = "Tutti";
+
+  // Dati dimostrativi al primo avvio (per test immediato)
+  function getInitialDocs() {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) return JSON.parse(saved);
+
+    const today = new Date();
+    const addDays = (d) => {
+      const copy = new Date(today);
+      copy.setDate(copy.getDate() + d);
+      return copy.toISOString().split("T")[0];
+    };
+
+    const demo = [
+      {
+        id: "demo-1",
+        title: "Revisione Auto",
+        category: "Auto",
+        expiryDate: addDays(5),
+        amount: "79.00",
+        notes: "Centro revisioni autorizzato - portare libretto",
+        fileData: null,
+        fileName: ""
+      },
+      {
+        id: "demo-2",
+        title: "Assicurazione RC Auto",
+        category: "Auto",
+        expiryDate: addDays(22),
+        amount: "420.00",
+        notes: "Confrontare preventivi 15 giorni prima",
+        fileData: null,
+        fileName: ""
+      },
+      {
+        id: "demo-3",
+        title: "Garanzia Smartphone (24 mesi)",
+        category: "Garanzie",
+        expiryDate: addDays(180),
+        amount: "",
+        notes: "Scontrino conservato in app",
+        fileData: null,
+        fileName: ""
+      }
+    ];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(demo));
+    return demo;
+  }
+
+  let docs = getInitialDocs();
+
+  function saveDocs() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(docs));
+    renderDocs();
+  }
+
+  function daysRemaining(dateStr) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const target = new Date(dateStr + "T00:00:00");
+    return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+  }
+
+  function formatDateIT(dateStr) {
+    const [y, m, d] = dateStr.split("-");
+    return `${d}/${m}/${y}`;
+  }
+
+  function renderDocs() {
+    const query = document.getElementById("searchInput").value.toLowerCase();
+    const listEl = document.getElementById("docList");
+    listEl.innerHTML = "";
+
+    let urgent = 0;
+    let soon = 0;
+
+    docs.forEach(doc => {
+      const diff = daysRemaining(doc.expiryDate);
+      if (diff <= 7) urgent++;
+      else if (diff <= 30) soon++;
+    });
+
+    document.getElementById("countUrgent").textContent = urgent;
+    document.getElementById("countSoon").textContent = soon;
+    document.getElementById("countTotal").textContent = docs.length;
+
+    const filtered = docs
+      .filter(d => currentCategory === "Tutti" || d.category === currentCategory)
+      .filter(d => d.title.toLowerCase().includes(query) || (d.notes && d.notes.toLowerCase().includes(query)))
+      .sort((a, b) => new Date(a.expiryDate) - new Date(b.expiryDate));
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<p style="text-align:center;color:#6b7280;margin-top:30px;">Nessun documento trovato. Tocca <strong>+ Aggiungi</strong> per inserirne uno.</p>`;
+      return;
+    }
+
+    filtered.forEach(doc => {
+      const diff = daysRemaining(doc.expiryDate);
+      let badgeClass = "badge-green";
+      let badgeText = `Tra ${diff} giorni`;
+
+      if (diff < 0) {
+        badgeClass = "badge-red";
+        badgeText = `Scaduto da ${Math.abs(diff)} gg`;
+      } else if (diff === 0) {
+        badgeClass = "badge-red";
+        badgeText = "Scade OGGI";
+      } else if (diff <= 7) {
+        badgeClass = "badge-red";
+        badgeText = `Tra ${diff} giorni`;
+      } else if (diff <= 30) {
+        badgeClass = "badge-yellow";
+        badgeText = `Tra ${diff} giorni`;
+      }
+
+      const waText = encodeURIComponent(
+        `Promemoria SalvaScadenze: "${doc.title}" (${doc.category}) scade il ${formatDateIT(doc.expiryDate)}.` +
+        (doc.amount ? ` Importo: €${doc.amount}.` : "")
+      );
+
+      const card = document.createElement("div");
+      card.className = "doc-card";
+      card.innerHTML = `
+        <div class="doc-top">
+          <div>
+            <h3 class="doc-title">${doc.title}</h3>
+            <div class="doc-meta">${doc.category} · Scadenza: <strong>${formatDateIT(doc.expiryDate)}</strong>${doc.amount ? ` · €${doc.amount}` : ""}</div>
+          </div>
+          <span class="badge ${badgeClass}">${badgeText}</span>
+        </div>
+        ${doc.notes ? `<div class="doc-notes">${doc.notes}</div>` : ""}
+        <div class="doc-actions">
+          <button class="btn-sm btn-cal" onclick="downloadICS('${doc.id}')">📅 Calendario</button>
+          <a class="btn-sm btn-wa" href="https://wa.me/?text=${waText}" target="_blank" rel="noopener">💬 WhatsApp</a>
+          ${doc.fileData ? `<button class="btn-sm" onclick="viewAttachment('${doc.id}')">📎 Allegato</button>` : ""}
+          <button class="btn-sm btn-del" onclick="deleteDoc('${doc.id}')">Elimina</button>
+        </div>
+      `;
+      listEl.appendChild(card);
+    });
+  }
+
+  // Gestione Form Aggiunta
+  document.getElementById("docForm").addEventListener("submit", function(e) {
+    e.preventDefault();
+    const fileInput = document.getElementById("attachment");
+    const file = fileInput.files[0];
+
+    const saveItem = (fileData, fileName) => {
+      const newDoc = {
+        id: "doc-" + Date.now(),
+        title: document.getElementById("title").value.trim(),
+        category: document.getElementById("category").value,
+        expiryDate: document.getElementById("expiryDate").value,
+        amount: document.getElementById("amount").value,
+        notes: document.getElementById("notes").value.trim(),
+        fileData,
+        fileName
+      };
+      docs.push(newDoc);
+      saveDocs();
+      closeModal();
+      document.getElementById("docForm").reset();
+    };
+
+    if (file) {
+      if (file.size > 2 * 1024 * 1024) {
+        alert("Per mantenere l'app veloce, carica allegati sotto i 2 MB.");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => saveItem(reader.result, file.name);
+      reader.readAsDataURL(file);
+    } else {
+      saveItem(null, "");
+    }
+  });
+
+  function deleteDoc(id) {
+    if (!confirm("Vuoi eliminare questo documento?")) return;
+    docs = docs.filter(d => d.id !== id);
+    saveDocs();
+  }
+
+  function viewAttachment(id) {
+    const doc = docs.find(d => d.id === id);
+    if (!doc || !doc.fileData) return;
+    const win = window.open();
+    win.document.write(`<iframe src="${doc.fileData}" frameborder="0" style="border:0; top:0; left:0; bottom:0; right:0; width:100%; height:100%;" allowfullscreen></iframe>`);
+  }
+
+  // Esportazione evento Calendario (.ics)
+  function downloadICS(id) {
+    const doc = docs.find(d => d.id === id);
+    if (!doc) return;
+    const dateClean = doc.expiryDate.replace(/-/g, "");
+    const icsContent = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//SalvaScadenze//IT",
+      "BEGIN:VEVENT",
+      `UID:${doc.id}@salvascadenze.app`,
+      `DTSTART;VALUE=DATE:${dateClean}`,
+      `DTEND;VALUE=DATE:${dateClean}`,
+      `SUMMARY:Scadenza: ${doc.title}`,
+      `DESCRIPTION:Categoria: ${doc.category}. ${doc.notes || ""}`,
+      "BEGIN:VALARM",
+      "TRIGGER:-P7D",
+      "ACTION:DISPLAY",
+      "DESCRIPTION:Promemoria scadenza tra 7 giorni",
+      "END:VALARM",
+      "END:VEVENT",
+      "END:VCALENDAR"
+    ].join("\r\n");
+
+    const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `scadenza-${doc.title.toLowerCase().replace(/\s+/g, "-")}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // Backup e Ripristino JSON
+  function exportBackup() {
+    const blob = new Blob([JSON.stringify(docs, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `backup-salvascadenze-${new Date().toISOString().split("T")[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importBackup(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const imported = JSON.parse(reader.result);
+        if (Array.isArray(imported)) {
+          docs = imported;
+          saveDocs();
+          alert("Backup ripristinato con successo!");
+        }
+      } catch {
+        alert("File di backup non valido.");
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  // Filtri e Ricerca
+  document.getElementById("searchInput").addEventListener("input", renderDocs);
+  document.querySelectorAll(".filter-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentCategory = btn.dataset.cat;
+      renderDocs();
+    });
+  });
+
+  function openModal() { document.getElementById("modalBackdrop").classList.add("open"); }
+  function closeModal() { document.getElementById("modalBackdrop").classList.remove("open"); }
+
+  // Registrazione Service Worker PWA
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+
+  renderDocs();
+</script>
+</body>
+</html>
