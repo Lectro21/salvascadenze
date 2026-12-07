@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1a73e8" />
-  <title>SalvaScadenze - Portafoglio Documenti & Scadenze</title>
+  <title>SalvaScadenze - Cloud & Account</title>
   <link rel="manifest" href="manifest.json" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg: #f4f6f9;
       --card: #ffffff;
       --primary: #1a73e8;
-      --primary-dark: #1557b0;
       --text: #1f2937;
       --muted: #6b7280;
       --border: #e5e7eb;
@@ -29,16 +29,57 @@
     header {
       background: var(--primary);
       color: #fff;
-      padding: 18px 16px;
+      padding: 16px;
       position: sticky;
       top: 0;
       z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       box-shadow: 0 2px 8px rgba(0,0,0,0.1);
     }
-    header h1 { margin: 0; font-size: 1.25rem; }
-    header p { margin: 4px 0 0; font-size: 0.85rem; opacity: 0.9; }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    header p { margin: 2px 0 0; font-size: 0.78rem; opacity: 0.9; }
+
+    .btn-logout {
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.4);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
 
     .container { max-width: 720px; margin: 0 auto; padding: 16px; }
+
+    /* Schermata Login / Registrazione */
+    .auth-box {
+      max-width: 400px;
+      margin: 40px auto;
+      background: var(--card);
+      padding: 24px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    }
+    .auth-box h2 { margin: 0 0 6px; font-size: 1.3rem; }
+    .auth-box p { margin: 0 0 18px; color: var(--muted); font-size: 0.88rem; }
+    .auth-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .auth-tab {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid var(--border);
+      background: #f9fafb;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .auth-tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
 
     /* Contatori Dashboard */
     .stats {
@@ -59,15 +100,21 @@
     .stat-urgent .stat-num { color: var(--red-text); }
     .stat-soon .stat-num { color: var(--yellow-text); }
 
-    /* Barra azioni e filtri */
-    .toolbar {
+    .plan-banner {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      margin-bottom: 14px;
       display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-bottom: 16px;
+      justify-content: space-between;
+      align-items: center;
     }
-    .search-row { display: flex; gap: 8px; }
-    input[type="text"], input[type="date"], input[type="number"], select, textarea {
+
+    .toolbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+    input[type="text"], input[type="email"], input[type="password"], input[type="date"], input[type="number"], select, textarea {
       width: 100%;
       padding: 10px 12px;
       border: 1px solid var(--border);
@@ -75,12 +122,7 @@
       font-size: 0.95rem;
       background: #fff;
     }
-    .filters {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-    }
+    .filters { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
     .filter-btn {
       border: 1px solid var(--border);
       background: #fff;
@@ -90,36 +132,19 @@
       cursor: pointer;
       white-space: nowrap;
     }
-    .filter-btn.active {
-      background: var(--primary);
-      color: #fff;
-      border-color: var(--primary);
-    }
+    .filter-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 
-    /* Lista Documenti */
     .doc-list { display: flex; flex-direction: column; gap: 12px; }
     .doc-card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 14px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
     }
-    .doc-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 8px;
-    }
+    .doc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .doc-title { font-weight: 700; font-size: 1.05rem; margin: 0; }
     .doc-meta { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
-    .badge {
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      white-space: nowrap;
-    }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
     .badge-red { background: var(--red-bg); color: var(--red-text); }
     .badge-yellow { background: var(--yellow-bg); color: var(--yellow-text); }
     .badge-green { background: var(--green-bg); color: var(--green-text); }
@@ -158,7 +183,6 @@
     .btn-cal { border-color: #1a73e8; color: #1a73e8; font-weight: 600; }
     .btn-del { border-color: #fca5a5; color: #b91c1c; margin-left: auto; }
 
-    /* Pulsante fisso Aggiungi */
     .fab {
       position: fixed;
       bottom: 20px;
@@ -175,7 +199,6 @@
       z-index: 20;
     }
 
-    /* Modal Form */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -193,15 +216,13 @@
       max-width: 480px;
       border-radius: 16px;
       padding: 20px;
-      max-height: 90vh;
-      overflow-y: auto;
     }
     .modal h2 { margin: 0 0 14px; font-size: 1.15rem; }
     .form-group { margin-bottom: 12px; }
     .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
     .modal-footer { display: flex; gap: 10px; margin-top: 16px; }
     .btn-primary {
-      flex: 1;
+      width: 100%;
       background: var(--primary);
       color: #fff;
       border: none;
@@ -209,6 +230,7 @@
       border-radius: 10px;
       font-weight: 600;
       cursor: pointer;
+      font-size: 0.95rem;
     }
     .btn-secondary {
       background: #e5e7eb;
@@ -219,31 +241,53 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .backup-bar {
-      margin-top: 24px;
-      text-align: center;
-      font-size: 0.8rem;
-      color: var(--muted);
-    }
-    .backup-bar button {
-      background: none;
-      border: none;
-      color: var(--primary);
-      text-decoration: underline;
-      cursor: pointer;
-      font-size: 0.8rem;
-    }
+    .hidden { display: none !important; }
+    .msg-error { color: #b91c1c; font-size: 0.85rem; margin-top: 8px; }
   </style>
 </head>
 <body>
 
 <header>
-  <h1>SalvaScadenze</h1>
-  <p>Tutti i tuoi documenti e promemoria in un unico posto</p>
+  <div>
+    <h1>SalvaScadenze</h1>
+    <p id="userEmailHeader">Accedi per sincronizzare i tuoi dispositivi</p>
+  </div>
+  <button id="logoutBtn" class="btn-logout hidden" onclick="handleLogout()">Esci</button>
 </header>
 
-<div class="container">
-  <!-- Contatori -->
+<!-- SEZIONE AUTENTICAZIONE -->
+<div id="authSection" class="container">
+  <div class="auth-box">
+    <h2 id="authTitle">Accedi al tuo account</h2>
+    <p>Salva le tue scadenze nel cloud e ritrovale su smartphone, tablet e PC.</p>
+
+    <div class="auth-tabs">
+      <button type="button" class="auth-tab active" id="tabLogin" onclick="setAuthMode('login')">Accedi</button>
+      <button type="button" class="auth-tab" id="tabSignup" onclick="setAuthMode('signup')">Registrati</button>
+    </div>
+
+    <form id="authForm">
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="authEmail" placeholder="nome@email.it" required />
+      </div>
+      <div class="form-group">
+        <label>Password (minimo 6 caratteri)</label>
+        <input type="password" id="authPassword" placeholder="••••••••" minlength="6" required />
+      </div>
+      <button type="submit" class="btn-primary" id="authSubmitBtn">Entra</button>
+      <div id="authError" class="msg-error"></div>
+    </form>
+  </div>
+</div>
+
+<!-- SEZIONE APPLICAZIONE -->
+<div id="appSection" class="container hidden">
+  <div class="plan-banner">
+    <span>Piano attivo: <strong id="userPlanLabel">FREE</strong></span>
+    <span id="syncStatus">☁️ Sincronizzato</span>
+  </div>
+
   <div class="stats">
     <div class="stat-card stat-urgent">
       <span class="stat-num" id="countUrgent">0</span>
@@ -255,16 +299,13 @@
     </div>
     <div class="stat-card">
       <span class="stat-num" id="countTotal">0</span>
-      <span class="stat-label">Documenti salvati</span>
+      <span class="stat-label">Documenti</span>
     </div>
   </div>
 
-  <!-- Ricerca e Filtri -->
   <div class="toolbar">
-    <div class="search-row">
-      <input type="text" id="searchInput" placeholder="Cerca patente, assicurazione, scontrino..." />
-    </div>
-    <div class="filters" id="categoryFilters">
+    <input type="text" id="searchInput" placeholder="Cerca patente, assicurazione, scontrino..." />
+    <div class="filters">
       <button class="filter-btn active" data-cat="Tutti">Tutti</button>
       <button class="filter-btn" data-cat="Auto">Auto & Moto</button>
       <button class="filter-btn" data-cat="Casa">Casa & Bollette</button>
@@ -273,18 +314,10 @@
     </div>
   </div>
 
-  <!-- Lista -->
   <div class="doc-list" id="docList"></div>
-
-  <div class="backup-bar">
-    Dati salvati sul tuo dispositivo ·
-    <button onclick="exportBackup()">Esporta backup</button> ·
-    <button onclick="document.getElementById('importFile').click()">Ripristina</button>
-    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)" />
-  </div>
 </div>
 
-<button class="fab" onclick="openModal()">+ Aggiungi</button>
+<button id="fabBtn" class="fab hidden" onclick="openModal()">+ Aggiungi</button>
 
 <!-- Modal Aggiunta -->
 <div class="modal-backdrop" id="modalBackdrop">
@@ -293,7 +326,7 @@
     <form id="docForm">
       <div class="form-group">
         <label>Titolo documento *</label>
-        <input type="text" id="title" placeholder="Es. Assicurazione Panda / Garanzia iPhone" required />
+        <input type="text" id="title" placeholder="Es. Assicurazione Auto / Garanzia TV" required />
       </div>
       <div class="form-group">
         <label>Categoria *</label>
@@ -313,78 +346,121 @@
         <input type="number" id="amount" step="0.01" placeholder="Es. 380.00" />
       </div>
       <div class="form-group">
-        <label>Note o numero polizza/pratica</label>
+        <label>Note o numero polizza</label>
         <textarea id="notes" rows="2" placeholder="Es. Compagnia XYZ, rinnovo annuale"></textarea>
-      </div>
-      <div class="form-group">
-        <label>Allega foto documento o scontrino (opzionale)</label>
-        <input type="file" id="attachment" accept="image/*,.pdf" />
       </div>
       <div class="modal-footer">
         <button type="button" class="btn-secondary" onclick="closeModal()">Annulla</button>
-        <button type="submit" class="btn-primary">Salva Documento</button>
+        <button type="submit" class="btn-primary" id="saveDocBtn">Salva nel Cloud</button>
       </div>
     </form>
   </div>
 </div>
 
 <script>
-  const STORAGE_KEY = "salvascadenze_docs_v1";
+  // === INCOLLA QUI LA TUA CHIAVE PUBLISHABLE ===
+  const SUPABASE_URL = "https://sxwlywhsumqhsymgibjc.supabase.co";
+  const SUPABASE_ANON_KEY = "INSERISCI_QUI_ANON_KEY";
+  // ============================================
+
+  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  let currentUser = null;
+  let userPlan = "free";
+  let docs = [];
   let currentCategory = "Tutti";
+  let authMode = "login";
 
-  // Dati dimostrativi al primo avvio (per test immediato)
-  function getInitialDocs() {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) return JSON.parse(saved);
-
-    const today = new Date();
-    const addDays = (d) => {
-      const copy = new Date(today);
-      copy.setDate(copy.getDate() + d);
-      return copy.toISOString().split("T")[0];
-    };
-
-    const demo = [
-      {
-        id: "demo-1",
-        title: "Revisione Auto",
-        category: "Auto",
-        expiryDate: addDays(5),
-        amount: "79.00",
-        notes: "Centro revisioni autorizzato - portare libretto",
-        fileData: null,
-        fileName: ""
-      },
-      {
-        id: "demo-2",
-        title: "Assicurazione RC Auto",
-        category: "Auto",
-        expiryDate: addDays(22),
-        amount: "420.00",
-        notes: "Confrontare preventivi 15 giorni prima",
-        fileData: null,
-        fileName: ""
-      },
-      {
-        id: "demo-3",
-        title: "Garanzia Smartphone (24 mesi)",
-        category: "Garanzie",
-        expiryDate: addDays(180),
-        amount: "",
-        notes: "Scontrino conservato in app",
-        fileData: null,
-        fileName: ""
-      }
-    ];
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(demo));
-    return demo;
+  function setAuthMode(mode) {
+    authMode = mode;
+    document.getElementById("tabLogin").classList.toggle("active", mode === "login");
+    document.getElementById("tabSignup").classList.toggle("active", mode === "signup");
+    document.getElementById("authTitle").textContent = mode === "login" ? "Accedi al tuo account" : "Crea un nuovo account";
+    document.getElementById("authSubmitBtn").textContent = mode === "login" ? "Entra" : "Registrati gratis";
+    document.getElementById("authError").textContent = "";
   }
 
-  let docs = getInitialDocs();
+  document.getElementById("authForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = document.getElementById("authEmail").value.trim();
+    const password = document.getElementById("authPassword").value;
+    const errorBox = document.getElementById("authError");
+    const btn = document.getElementById("authSubmitBtn");
 
-  function saveDocs() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(docs));
-    renderDocs();
+    errorBox.textContent = "";
+    btn.disabled = true;
+
+    try {
+      if (authMode === "signup") {
+        const { data, error } = await supabaseClient.auth.signUp({ email, password });
+        if (error) throw error;
+        if (!data.session) {
+          errorBox.style.color = "#15803d";
+          errorBox.textContent = "Registrazione completata! Controlla la tua email per confermare l'account.";
+        }
+      } else {
+        const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+      }
+    } catch (err) {
+      errorBox.style.color = "#b91c1c";
+      errorBox.textContent = err.message || "Errore durante l'accesso.";
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  async function handleLogout() {
+    await supabaseClient.auth.signOut();
+  }
+
+  supabaseClient.auth.onAuthStateChange(async (event, session) => {
+    if (session && session.user) {
+      currentUser = session.user;
+      document.getElementById("authSection").classList.add("hidden");
+      document.getElementById("appSection").classList.remove("hidden");
+      document.getElementById("fabBtn").classList.remove("hidden");
+      document.getElementById("logoutBtn").classList.remove("hidden");
+      document.getElementById("userEmailHeader").textContent = currentUser.email;
+
+      await loadProfile();
+      await loadDocuments();
+    } else {
+      currentUser = null;
+      docs = [];
+      document.getElementById("authSection").classList.remove("hidden");
+      document.getElementById("appSection").classList.add("hidden");
+      document.getElementById("fabBtn").classList.add("hidden");
+      document.getElementById("logoutBtn").classList.add("hidden");
+      document.getElementById("userEmailHeader").textContent = "Accedi per sincronizzare i tuoi dispositivi";
+    }
+  });
+
+  async function loadProfile() {
+    const { data } = await supabaseClient
+      .from("profiles")
+      .select("plan")
+      .eq("id", currentUser.id)
+      .single();
+
+    if (data && data.plan) {
+      userPlan = data.plan;
+      document.getElementById("userPlanLabel").textContent = userPlan.toUpperCase();
+    }
+  }
+
+  async function loadDocuments() {
+    document.getElementById("syncStatus").textContent = "⏳ Caricamento...";
+    const { data, error } = await supabaseClient
+      .from("documents")
+      .select("*")
+      .order("expiry_date", { ascending: true });
+
+    if (!error && data) {
+      docs = data;
+      renderDocs();
+      document.getElementById("syncStatus").textContent = "☁️ Sincronizzato";
+    }
   }
 
   function daysRemaining(dateStr) {
@@ -408,7 +484,7 @@
     let soon = 0;
 
     docs.forEach(doc => {
-      const diff = daysRemaining(doc.expiryDate);
+      const diff = daysRemaining(doc.expiry_date);
       if (diff <= 7) urgent++;
       else if (diff <= 30) soon++;
     });
@@ -419,16 +495,15 @@
 
     const filtered = docs
       .filter(d => currentCategory === "Tutti" || d.category === currentCategory)
-      .filter(d => d.title.toLowerCase().includes(query) || (d.notes && d.notes.toLowerCase().includes(query)))
-      .sort((a, b) => new Date(a.expiryDate) - new Date(b.expiryDate));
+      .filter(d => d.title.toLowerCase().includes(query) || (d.notes && d.notes.toLowerCase().includes(query)));
 
     if (filtered.length === 0) {
-      listEl.innerHTML = `<p style="text-align:center;color:#6b7280;margin-top:30px;">Nessun documento trovato. Tocca <strong>+ Aggiungi</strong> per inserirne uno.</p>`;
+      listEl.innerHTML = `<p style="text-align:center;color:#6b7280;margin-top:30px;">Nessun documento salvato nel tuo account. Tocca <strong>+ Aggiungi</strong> per iniziare.</p>`;
       return;
     }
 
     filtered.forEach(doc => {
-      const diff = daysRemaining(doc.expiryDate);
+      const diff = daysRemaining(doc.expiry_date);
       let badgeClass = "badge-green";
       let badgeText = `Tra ${diff} giorni`;
 
@@ -447,7 +522,7 @@
       }
 
       const waText = encodeURIComponent(
-        `Promemoria SalvaScadenze: "${doc.title}" (${doc.category}) scade il ${formatDateIT(doc.expiryDate)}.` +
+        `Promemoria SalvaScadenze: "${doc.title}" (${doc.category}) scade il ${formatDateIT(doc.expiry_date)}.` +
         (doc.amount ? ` Importo: €${doc.amount}.` : "")
       );
 
@@ -457,7 +532,7 @@
         <div class="doc-top">
           <div>
             <h3 class="doc-title">${doc.title}</h3>
-            <div class="doc-meta">${doc.category} · Scadenza: <strong>${formatDateIT(doc.expiryDate)}</strong>${doc.amount ? ` · €${doc.amount}` : ""}</div>
+            <div class="doc-meta">${doc.category} · Scadenza: <strong>${formatDateIT(doc.expiry_date)}</strong>${doc.amount ? ` · €${doc.amount}` : ""}</div>
           </div>
           <span class="badge ${badgeClass}">${badgeText}</span>
         </div>
@@ -465,7 +540,6 @@
         <div class="doc-actions">
           <button class="btn-sm btn-cal" onclick="downloadICS('${doc.id}')">📅 Calendario</button>
           <a class="btn-sm btn-wa" href="https://wa.me/?text=${waText}" target="_blank" rel="noopener">💬 WhatsApp</a>
-          ${doc.fileData ? `<button class="btn-sm" onclick="viewAttachment('${doc.id}')">📎 Allegato</button>` : ""}
           <button class="btn-sm btn-del" onclick="deleteDoc('${doc.id}')">Elimina</button>
         </div>
       `;
@@ -473,60 +547,53 @@
     });
   }
 
-  // Gestione Form Aggiunta
-  document.getElementById("docForm").addEventListener("submit", function(e) {
+  document.getElementById("docForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const fileInput = document.getElementById("attachment");
-    const file = fileInput.files[0];
+    if (!currentUser) return;
 
-    const saveItem = (fileData, fileName) => {
-      const newDoc = {
-        id: "doc-" + Date.now(),
-        title: document.getElementById("title").value.trim(),
-        category: document.getElementById("category").value,
-        expiryDate: document.getElementById("expiryDate").value,
-        amount: document.getElementById("amount").value,
-        notes: document.getElementById("notes").value.trim(),
-        fileData,
-        fileName
-      };
-      docs.push(newDoc);
-      saveDocs();
-      closeModal();
-      document.getElementById("docForm").reset();
+    if (userPlan === "free" && docs.length >= 10) {
+      alert("Hai raggiunto il limite di 10 documenti del piano Free!");
+      return;
+    }
+
+    const saveBtn = document.getElementById("saveDocBtn");
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Salvataggio...";
+
+    const payload = {
+      user_id: currentUser.id,
+      title: document.getElementById("title").value.trim(),
+      category: document.getElementById("category").value,
+      expiry_date: document.getElementById("expiryDate").value,
+      amount: document.getElementById("amount").value ? parseFloat(document.getElementById("amount").value) : null,
+      notes: document.getElementById("notes").value.trim()
     };
 
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) {
-        alert("Per mantenere l'app veloce, carica allegati sotto i 2 MB.");
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => saveItem(reader.result, file.name);
-      reader.readAsDataURL(file);
-    } else {
-      saveItem(null, "");
+    const { error } = await supabaseClient.from("documents").insert([payload]);
+
+    saveBtn.disabled = false;
+    saveBtn.textContent = "Salva nel Cloud";
+
+    if (error) {
+      alert("Errore nel salvataggio: " + error.message);
+      return;
     }
+
+    closeModal();
+    document.getElementById("docForm").reset();
+    await loadDocuments();
   });
 
-  function deleteDoc(id) {
+  async function deleteDoc(id) {
     if (!confirm("Vuoi eliminare questo documento?")) return;
-    docs = docs.filter(d => d.id !== id);
-    saveDocs();
+    const { error } = await supabaseClient.from("documents").delete().eq("id", id);
+    if (!error) await loadDocuments();
   }
 
-  function viewAttachment(id) {
-    const doc = docs.find(d => d.id === id);
-    if (!doc || !doc.fileData) return;
-    const win = window.open();
-    win.document.write(`<iframe src="${doc.fileData}" frameborder="0" style="border:0; top:0; left:0; bottom:0; right:0; width:100%; height:100%;" allowfullscreen></iframe>`);
-  }
-
-  // Esportazione evento Calendario (.ics)
   function downloadICS(id) {
     const doc = docs.find(d => d.id === id);
     if (!doc) return;
-    const dateClean = doc.expiryDate.replace(/-/g, "");
+    const dateClean = doc.expiry_date.replace(/-/g, "");
     const icsContent = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
@@ -555,37 +622,6 @@
     URL.revokeObjectURL(url);
   }
 
-  // Backup e Ripristino JSON
-  function exportBackup() {
-    const blob = new Blob([JSON.stringify(docs, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `backup-salvascadenze-${new Date().toISOString().split("T")[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  function importBackup(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const imported = JSON.parse(reader.result);
-        if (Array.isArray(imported)) {
-          docs = imported;
-          saveDocs();
-          alert("Backup ripristinato con successo!");
-        }
-      } catch {
-        alert("File di backup non valido.");
-      }
-    };
-    reader.readAsText(file);
-  }
-
-  // Filtri e Ricerca
   document.getElementById("searchInput").addEventListener("input", renderDocs);
   document.querySelectorAll(".filter-btn").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -599,12 +635,9 @@
   function openModal() { document.getElementById("modalBackdrop").classList.add("open"); }
   function closeModal() { document.getElementById("modalBackdrop").classList.remove("open"); }
 
-  // Registrazione Service Worker PWA
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
-
-  renderDocs();
 </script>
 </body>
 </html>
